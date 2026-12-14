@@ -1,0 +1,49 @@
+diff --git a/lib/libzutil/os/linux/zutil_import_os.c b/lib/libzutil/os/linux/zutil_import_os.c
+index 2b20438..6fdd1ee 100644
+--- a/lib/libzutil/os/linux/zutil_import_os.c
++++ b/lib/libzutil/os/linux/zutil_import_os.c
+@@ -93,6 +93,34 @@ should_skip_dev(const char *dev)
+ 	    (strcmp(dev, "hpet") == 0));
+ }
+ 
++/*
++ * Skip block devices that udev rules exclude from disk processing, and
++ * devices that udev hasn't processed yet.  Qubes OS sets the flag tested
++ * below on the volumes of its qubes.
++ */
++static boolean_t
++should_skip_blkdev(dev_t devnum)
++{
++	struct udev *udev;
++	struct udev_device *dev;
++	const char *flag;
++	boolean_t skip = B_TRUE;
++
++	if ((udev = udev_new()) == NULL)
++		return (B_TRUE);
++
++	dev = udev_device_new_from_devnum(udev, 'b', devnum);
++	if (dev != NULL && udev_device_get_is_initialized(dev) > 0) {
++		flag = udev_device_get_property_value(dev,
++		    "DM_UDEV_DISABLE_DISK_RULES_FLAG");
++		skip = (flag != NULL && strcmp(flag, "1") == 0);
++	}
++	udev_device_unref(dev);
++	udev_unref(udev);
++
++	return (skip);
++}
++
+ int
+ zfs_dev_flush(int fd)
+ {
+@@ -123,6 +151,9 @@ zpool_open_func(void *arg)
+ 	    (S_ISREG(statbuf.st_mode) && statbuf.st_size < SPA_MINDEVSIZE))
+ 		return;
+ 
++	if (S_ISBLK(statbuf.st_mode) && should_skip_blkdev(statbuf.st_rdev))
++		return;
++
+ 	/*
+ 	 * Preferentially open using O_DIRECT to bypass the block device
+ 	 * cache which may be stale for multipath devices.  An EINVAL errno
