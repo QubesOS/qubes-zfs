@@ -103,6 +103,7 @@ Group:          System Environment/Kernel
 License:        CDDL
 URL:            https://github.com/openzfs/zfs
 Source0:        %{name}-%{version}.tar.gz
+Patch0:         zfs-import-skip-udev-excluded-devices.patch
 BuildRoot:      %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 Requires:       libzpool7%{?_isa} = %{version}-%{release}
 Requires:       libnvpair3%{?_isa} = %{version}-%{release}
@@ -401,6 +402,7 @@ support for unlocking datasets on user login.
 %endif
 
 %setup -q
+%patch -P 0 -p1
 
 %build
 %configure \
